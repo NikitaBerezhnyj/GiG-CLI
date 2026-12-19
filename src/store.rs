@@ -132,23 +132,24 @@ pub fn resolve<'a>(names: &'a [String], query: &str) -> Result<&'a str, Vec<&'a 
 }
 
 #[cfg(test)]
+pub(crate) fn test_archive(files: &[(&str, &str)]) -> Vec<u8> {
+    use flate2::{write::GzEncoder, Compression};
+    let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
+    for (path, body) in files {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(body.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, path, body.as_bytes())
+            .unwrap();
+    }
+    builder.into_inner().unwrap().finish().unwrap()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use flate2::{write::GzEncoder, Compression};
-
-    fn archive(files: &[(&str, &str)]) -> Vec<u8> {
-        let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
-        for (path, body) in files {
-            let mut header = tar::Header::new_gnu();
-            header.set_size(body.len() as u64);
-            header.set_mode(0o644);
-            header.set_cksum();
-            builder
-                .append_data(&mut header, path, body.as_bytes())
-                .unwrap();
-        }
-        builder.into_inner().unwrap().finish().unwrap()
-    }
 
     fn temp_store(test: &str) -> Store {
         let dir = std::env::temp_dir().join(format!("gig-cli-{}-{test}", std::process::id()));
@@ -163,7 +164,7 @@ mod tests {
     #[test]
     fn unpack_keeps_only_templates_and_strips_the_top_folder() {
         let store = temp_store("unpack");
-        let data = archive(&[
+        let data = test_archive(&[
             ("repo-main/Rust.gitignore", "/target/\n"),
             ("repo-main/Global/Linux.gitignore", "*~\n"),
             ("repo-main/community/AWS/CDK.gitignore", "cdk.out/\n"),
@@ -183,10 +184,10 @@ mod tests {
     fn unpack_replaces_the_previous_cache() {
         let store = temp_store("replace");
         store
-            .unpack(archive(&[("r/Old.gitignore", "x")]).as_slice())
+            .unpack(test_archive(&[("r/Old.gitignore", "x")]).as_slice())
             .unwrap();
         store
-            .unpack(archive(&[("r/New.gitignore", "y")]).as_slice())
+            .unpack(test_archive(&[("r/New.gitignore", "y")]).as_slice())
             .unwrap();
 
         assert_eq!(store.names().unwrap(), ["New"]);
@@ -197,11 +198,11 @@ mod tests {
     fn unpack_without_templates_keeps_the_previous_cache() {
         let store = temp_store("empty");
         store
-            .unpack(archive(&[("r/Keep.gitignore", "x")]).as_slice())
+            .unpack(test_archive(&[("r/Keep.gitignore", "x")]).as_slice())
             .unwrap();
 
         assert!(store
-            .unpack(archive(&[("r/README.md", "y")]).as_slice())
+            .unpack(test_archive(&[("r/README.md", "y")]).as_slice())
             .is_err());
         assert_eq!(store.names().unwrap(), ["Keep"]);
         let _ = fs::remove_dir_all(&store.dir);

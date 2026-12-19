@@ -3,7 +3,7 @@ mod store;
 
 use clap::{Args, Parser, Subcommand};
 use inquire::{InquireError, MultiSelect};
-use std::{fs, io, process};
+use std::{fs, io, path::Path, process};
 use store::{resolve, BoxResult, Store};
 
 const TARGET: &str = ".gitignore";
@@ -59,11 +59,17 @@ fn main() {
 
 fn run(cli: Cli) -> BoxResult<()> {
     let store = Store::at_default_location()?;
+    let target = Path::new(TARGET);
     match cli.command {
-        None => apply(&store, Mode::Generate, Selection::interactive_only()),
-        Some(Command::Generate(selection)) => apply(&store, Mode::Generate, selection),
-        Some(Command::Add(selection)) => apply(&store, Mode::Add, selection),
-        Some(Command::Remove(selection)) => apply(&store, Mode::Remove, selection),
+        None => apply(
+            &store,
+            Mode::Generate,
+            Selection::interactive_only(),
+            target,
+        ),
+        Some(Command::Generate(selection)) => apply(&store, Mode::Generate, selection, target),
+        Some(Command::Add(selection)) => apply(&store, Mode::Add, selection, target),
+        Some(Command::Remove(selection)) => apply(&store, Mode::Remove, selection, target),
         Some(Command::Update) => {
             let count = store.update()?;
             println!("✓ Updated {count} templates");
@@ -87,7 +93,7 @@ impl Selection {
     }
 }
 
-fn apply(store: &Store, mode: Mode, selection: Selection) -> BoxResult<()> {
+fn apply(store: &Store, mode: Mode, selection: Selection, target: &Path) -> BoxResult<()> {
     let names = available(store)?;
     let chosen = if selection.interactive || selection.templates.is_empty() {
         pick(&names)?
@@ -101,7 +107,7 @@ fn apply(store: &Store, mode: Mode, selection: Selection) -> BoxResult<()> {
 
     let mut content = match mode {
         Mode::Generate => String::new(),
-        Mode::Add | Mode::Remove => read_target()?,
+        Mode::Add | Mode::Remove => read_target(target)?,
     };
     for name in &chosen {
         content = match mode {
@@ -109,7 +115,7 @@ fn apply(store: &Store, mode: Mode, selection: Selection) -> BoxResult<()> {
             Mode::Generate | Mode::Add => gitignore::add(&content, name, &store.read(name)?),
         };
     }
-    fs::write(TARGET, content)?;
+    fs::write(target, content)?;
 
     let count = chosen.len();
     match mode {
@@ -164,9 +170,53 @@ fn resolve_all(names: &[String], requested: &[String]) -> BoxResult<Vec<String>>
     }
 }
 
-fn read_target() -> io::Result<String> {
-    match fs::read_to_string(TARGET) {
+fn read_target(target: &Path) -> io::Result<String> {
+    match fs::read_to_string(target) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
         other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn selection(names: &[&str]) -> Selection {
+        Selection {
+            templates: names.iter().map(|s| s.to_string()).collect(),
+            interactive: false,
+        }
+    }
+
+    #[test]
+    fn generate_add_and_remove_keep_other_blocks_intact() {
+        let dir = std::env::temp_dir().join(format!("gig-cli-flow-{}", process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let store = Store::at(dir.join("templates"));
+        let archive = store::test_archive(&[
+            ("r/Rust.gitignore", "/target/\n"),
+            ("r/Node.gitignore", "node_modules/\n"),
+            ("r/Global/Linux.gitignore", "*~\n"),
+        ]);
+        store.unpack(archive.as_slice()).unwrap();
+        let target = dir.join(".gitignore");
+
+        apply(
+            &store,
+            Mode::Generate,
+            selection(&["rust", "NODE"]),
+            &target,
+        )
+        .unwrap();
+        apply(&store, Mode::Add, selection(&["linux"]), &target).unwrap();
+        apply(&store, Mode::Remove, selection(&["node"]), &target).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "# >>> gig-cli: Rust\n/target/\n# <<< gig-cli: Rust\n\n# >>> gig-cli: Global/Linux\n*~\n# <<< gig-cli: Global/Linux\n"
+        );
+        assert!(apply(&store, Mode::Add, selection(&["nope"]), &target).is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
