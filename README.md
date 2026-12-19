@@ -27,7 +27,7 @@ Each template is written as its own section, so you can add or remove one later 
 
 ## Getting Started
 
-1. Download a binary for Linux, Windows or macOS from the [latest release](https://github.com/NikitaBerezhnyj/GiG-CLI/releases/latest) and put it on your `PATH`. To build from source instead, run `cargo install --git https://github.com/NikitaBerezhnyj/GiG-CLI`.
+1. Download a binary for Linux or Windows from the [latest release](https://github.com/NikitaBerezhnyj/GiG-CLI/releases/latest) and put it on your `PATH`. On macOS, or to build from source instead, run `cargo install --git https://github.com/NikitaBerezhnyj/GiG-CLI`.
 2. Go to your project and run `gig-cli`. The first run downloads the templates on its own.
 3. Choose your templates. The `.gitignore` is written in the current folder.
 
