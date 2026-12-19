@@ -1,3 +1,4 @@
+mod gitignore;
 use clap::{Parser, Subcommand};
 use inquire::MultiSelect;
 use std::collections::{HashMap, HashSet};
