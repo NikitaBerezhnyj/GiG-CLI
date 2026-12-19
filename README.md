@@ -31,15 +31,23 @@ The first run downloads the templates on its own. After that everything works of
 
 ## How it edits your file
 
-Each template is written as a marked block:
+Each template gets its own section, and your own lines go in a `Custom` section at the end:
 
 ```gitignore
-# >>> gig-cli: Rust
+# === Rust ===
 /target/
-# <<< gig-cli: Rust
+
+# === Node ===
+node_modules/
+
+# === Custom ===
+secrets.txt
 ```
 
-`add` appends a block, or refreshes it if it is already there, and `remove` deletes only that block. Lines you wrote yourself and blocks of other templates are never touched, even when they share a rule.
+The headings are the only record of what was added. `add` and `remove` rebuild the template sections from the current templates, so a rule shared by several templates is written once and comes back if the template that held it first is removed.
+
+- Lines you wrote yourself are never touched. Put them under `# === Custom ===`; lines in a file that had no headings yet are moved there on the first `add`.
+- Edits made inside a template section are overwritten the next time you run `add` or `remove`.
 
 ## Development
 

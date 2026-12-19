@@ -105,16 +105,21 @@ fn apply(store: &Store, mode: Mode, selection: Selection, target: &Path) -> BoxR
         return Ok(());
     }
 
-    let mut content = match mode {
+    let existing = match mode {
         Mode::Generate => String::new(),
         Mode::Add | Mode::Remove => read_target(target)?,
     };
+    let mut document = gitignore::parse(&existing, |name| names.iter().any(|n| n == name));
     for name in &chosen {
-        content = match mode {
-            Mode::Remove => gitignore::remove(&content, name),
-            Mode::Generate | Mode::Add => gitignore::add(&content, name, &store.read(name)?),
-        };
+        match mode {
+            Mode::Remove => document.templates.retain(|t| t != name),
+            Mode::Generate | Mode::Add if !document.templates.contains(name) => {
+                document.templates.push(name.clone())
+            }
+            Mode::Generate | Mode::Add => {}
+        }
     }
+    let content = gitignore::render(&document, |name| store.read(name))?;
     fs::write(target, content)?;
 
     let count = chosen.len();
@@ -214,7 +219,7 @@ mod tests {
 
         assert_eq!(
             fs::read_to_string(&target).unwrap(),
-            "# >>> gig-cli: Rust\n/target/\n# <<< gig-cli: Rust\n\n# >>> gig-cli: Global/Linux\n*~\n# <<< gig-cli: Global/Linux\n"
+            "# === Rust ===\n/target/\n\n# === Global/Linux ===\n*~\n\n# === Custom ===\n"
         );
         assert!(apply(&store, Mode::Add, selection(&["nope"]), &target).is_err());
         let _ = fs::remove_dir_all(&dir);
