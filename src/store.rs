@@ -37,9 +37,19 @@ impl Store {
         let _ = fs::remove_dir_all(&staging);
 
         let mut count = 0;
+        let mut aliases = Vec::new();
         for entry in tar::Archive::new(GzDecoder::new(archive)).entries()? {
             let mut entry = entry?;
-            if !entry.header().entry_type().is_file() {
+            let kind = entry.header().entry_type();
+            if kind.is_symlink() {
+                if let (Some(alias), Some(link)) =
+                    (template_path(&entry.path()?), entry.link_name()?)
+                {
+                    aliases.push((alias, link.into_owned()));
+                }
+                continue;
+            }
+            if !kind.is_file() {
                 continue;
             }
             let Some(relative) = template_path(&entry.path()?) else {
@@ -51,6 +61,16 @@ impl Store {
             }
             io::copy(&mut entry, &mut File::create(target)?)?;
             count += 1;
+        }
+
+        for (alias, link) in aliases {
+            if !link.components().all(|c| matches!(c, Component::Normal(_))) {
+                continue;
+            }
+            let folder = alias.parent().unwrap_or(Path::new(""));
+            if fs::copy(staging.join(folder).join(link), staging.join(alias)).is_ok() {
+                count += 1;
+            }
         }
 
         if count == 0 {
@@ -205,6 +225,32 @@ mod tests {
             .unpack(test_archive(&[("r/README.md", "y")]).as_slice())
             .is_err());
         assert_eq!(store.names().unwrap(), ["Keep"]);
+        let _ = fs::remove_dir_all(&store.dir);
+    }
+
+    #[test]
+    fn unpack_copies_symlinked_aliases() {
+        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
+            Vec::new(),
+            flate2::Compression::default(),
+        ));
+        let mut file = tar::Header::new_gnu();
+        file.set_size(4);
+        file.set_cksum();
+        builder
+            .append_data(&mut file, "r/Global/MATLAB.gitignore", "*.m~".as_bytes())
+            .unwrap();
+        let mut link = tar::Header::new_gnu();
+        link.set_entry_type(tar::EntryType::Symlink);
+        link.set_size(0);
+        builder
+            .append_link(&mut link, "r/Global/Octave.gitignore", "MATLAB.gitignore")
+            .unwrap();
+        let data = builder.into_inner().unwrap().finish().unwrap();
+
+        let store = temp_store("alias");
+        assert_eq!(store.unpack(data.as_slice()).unwrap(), 2);
+        assert_eq!(store.read("Global/Octave").unwrap(), "*.m~");
         let _ = fs::remove_dir_all(&store.dir);
     }
 
