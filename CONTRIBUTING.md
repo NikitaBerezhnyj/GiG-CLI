@@ -1,11 +1,11 @@
-# Contributing to GiG
+# Contributing to GiG-CLI
 
-Thank you for your interest in contributing to **GiG**!  
+Thank you for your interest in contributing to **GiG-CLI**!  
 We appreciate every contribution, big or small, and your efforts help improve the project for everyone.
 
 ## How to Contribute
 
-There are several ways you can contribute to **GiG**:
+There are several ways you can contribute to **GiG-CLI**:
 
 ### 1. Reporting Issues
 
@@ -14,7 +14,7 @@ There are several ways you can contribute to **GiG**:
 
 ### 2. Suggesting Enhancements
 
-- If you have ideas for improving **GiG**, please describe them in a new issue.
+- If you have ideas for improving **GiG-CLI**, please describe them in a new issue.
 - Include examples or use cases whenever possible.
 
 ### 3. Submitting Pull Requests
@@ -23,12 +23,12 @@ There are several ways you can contribute to **GiG**:
 - Keep your changes focused on a single purpose.
 - Write clear and descriptive commit messages.
 - Include tests for any new functionality.
-- Ensure your code follows the existing style and conventions of **GiG**.
+- Ensure your code follows the existing style and conventions of **GiG-CLI**.
 
 ### 4. Code Review
 
 - Review open pull requests when possible.
-- Provide constructive feedback to help maintain the quality of **GiG**.
+- Provide constructive feedback to help maintain the quality of **GiG-CLI**.
 - Be respectful and collaborative in discussions.
 
 ## Guidelines
@@ -40,6 +40,6 @@ There are several ways you can contribute to **GiG**:
 
 ## Thank You!
 
-Your contributions make **GiG** better for everyone.  
+Your contributions make **GiG-CLI** better for everyone.  
 Even small fixes, documentation updates, or suggestions are highly valued.  
-We look forward to your contributions and appreciate your help in making **GiG** a stronger, more reliable project.
+We look forward to your contributions and appreciate your help in making **GiG-CLI** a stronger, more reliable project.

@@ -7,11 +7,11 @@ use std::path::Path;
 
 #[derive(Parser)]
 #[command(
-    name = "gig",
-    version = "2.0",
+    name = "gig-cli",
+    version,
     about = ".gitignore file generator",
     long_about = "CLI tool to quickly generate or modify .gitignore files for your projects.\nSupports both command-line arguments and interactive mode.",
-    after_help = "Examples:\n  gig                          # Interactive mode\n  gig rust node vscode         # Quick generation\n  gig add python django        # Add rules\n  gig remove react node        # Remove rules"
+    after_help = "Examples:\n  gig-cli                          # Interactive mode\n  gig-cli rust node vscode         # Quick generation\n  gig-cli add python django        # Add rules\n  gig-cli remove react node        # Remove rules"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -713,7 +713,7 @@ fn validate_technologies(technologies: &[String], rules: &GitignoreRules) -> Vec
 
     if !invalid.is_empty() {
         eprintln!("⚠ Invalid technologies: {}", invalid.join(", "));
-        eprintln!("Run 'gig --help' to see available technologies");
+        eprintln!("Run 'gig-cli --help' to see available technologies");
     }
 
     valid

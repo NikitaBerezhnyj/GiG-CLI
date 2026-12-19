@@ -1,7 +1,10 @@
 [package]
-name = "gig"
+name = "gig-cli"
 version = "0.1.0"
 edition = "2021"
+description = ".gitignore generator that keeps its templates in sync with github/gitignore"
+license = "MIT"
+repository = "https://github.com/NikitaBerezhnyj/GiG-CLI"
 
 [dependencies]
 inquire = "0.9.1"

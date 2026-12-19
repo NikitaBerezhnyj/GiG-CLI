@@ -1,12 +1,12 @@
-# Code of Conduct for GiG
+# Code of Conduct for GiG-CLI
 
 ## Our Pledge
 
-In the interest of fostering an open and welcoming environment, we as contributors and maintainers of **GiG** pledge to make participation in this project a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, gender identity and expression, level of experience, nationality, personal appearance, race, religion, or sexual identity and orientation.
+In the interest of fostering an open and welcoming environment, we as contributors and maintainers of **GiG-CLI** pledge to make participation in this project a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, gender identity and expression, level of experience, nationality, personal appearance, race, religion, or sexual identity and orientation.
 
 ## Our Standards
 
-Examples of behavior that contributes to a positive environment for **GiG** include:
+Examples of behavior that contributes to a positive environment for **GiG-CLI** include:
 
 - Using welcoming and inclusive language.
 - Being respectful of differing viewpoints and experiences.
@@ -31,7 +31,7 @@ Maintainers who do not follow or enforce the Code of Conduct may face temporary 
 
 ## Scope
 
-This Code of Conduct applies both within project spaces and in public spaces when an individual is representing the project or its community. Examples of representing **GiG** include using an official project email address, posting via an official social media account, or acting as an appointed representative at an online or offline event.
+This Code of Conduct applies both within project spaces and in public spaces when an individual is representing the project or its community. Examples of representing **GiG-CLI** include using an official project email address, posting via an official social media account, or acting as an appointed representative at an online or offline event.
 
 ## Attribution
 
