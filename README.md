@@ -47,7 +47,7 @@ secrets.txt
 The headings are the only record of what was added. `add` and `remove` rebuild the template sections from the current templates, so a rule shared by several templates is written once and comes back if the template that held it first is removed.
 
 - Lines you wrote yourself are never touched. Put them under `# === Custom ===`; lines in a file that had no headings yet are moved there on the first `add`.
-- Edits made inside a template section are overwritten the next time you run `add` or `remove`.
+- Edits made inside a template section are overwritten by the next `add` or `remove`. gig-cli lists the edited sections and asks first; without a terminal it stops unless you pass `--force`. `generate` asks the same way before replacing an existing `.gitignore`.
 
 ## Development
 

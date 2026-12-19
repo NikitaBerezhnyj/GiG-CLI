@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const CUSTOM: &str = "Custom";
 
@@ -7,6 +7,7 @@ const CUSTOM: &str = "Custom";
 pub struct Document {
     pub templates: Vec<String>,
     custom: Vec<String>,
+    written: HashMap<String, Vec<String>>,
 }
 
 fn heading(name: &str) -> String {
@@ -22,18 +23,28 @@ fn heading_name(line: &str) -> Option<&str> {
 /// as custom.
 pub fn parse(content: &str, is_template: impl Fn(&str) -> bool) -> Document {
     let mut document = Document::default();
-    let mut in_template = false;
+    let mut current: Option<String> = None;
     for line in content.lines() {
         match heading_name(line) {
-            Some(CUSTOM) => in_template = false,
+            Some(CUSTOM) => current = None,
             Some(name) if is_template(name) => {
-                in_template = true;
+                current = Some(name.to_string());
                 if !document.templates.iter().any(|t| t == name) {
                     document.templates.push(name.to_string());
                 }
             }
-            _ if in_template => {}
-            _ => document.custom.push(line.to_string()),
+            _ => match &current {
+                Some(name) => {
+                    if !line.trim().is_empty() {
+                        document
+                            .written
+                            .entry(name.clone())
+                            .or_default()
+                            .push(line.trim_end().to_string());
+                    }
+                }
+                None => document.custom.push(line.to_string()),
+            },
         }
     }
     document
@@ -55,21 +66,65 @@ fn push_line(out: &mut Vec<String>, line: &str) {
     });
 }
 
-/// Builds the file: one section per template with repeated rules written only once, then the
-/// custom lines under their own heading.
-pub fn render<E>(
+type Section = (String, Vec<String>);
+
+/// The lines of every template section. A repeated rule is dropped, except after a `!` rule,
+/// because dropping it there would change which rule wins.
+fn sections<E>(
     document: &Document,
     mut body: impl FnMut(&str) -> Result<String, E>,
+) -> Result<Vec<Section>, E> {
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    for name in &document.templates {
+        let mut lines = Vec::new();
+        for line in body(name)?.lines() {
+            if line.starts_with('!') {
+                seen.clear();
+                lines.push(line.to_string());
+            } else if !is_rule(line) || seen.insert(line.trim().to_string()) {
+                lines.push(line.to_string());
+            }
+        }
+        result.push((name.clone(), lines));
+    }
+    Ok(result)
+}
+
+/// Names of the templates whose section in the file differs from what `render` would write now.
+pub fn edited<E>(
+    document: &Document,
+    body: impl FnMut(&str) -> Result<String, E>,
+) -> Result<Vec<String>, E> {
+    let mut names = Vec::new();
+    for (name, lines) in sections(document, body)? {
+        let expected: Vec<&str> = lines
+            .iter()
+            .map(|l| l.trim_end())
+            .filter(|l| !l.is_empty())
+            .collect();
+        let found = document
+            .written
+            .get(&name)
+            .map_or(Vec::new(), |w| w.iter().map(String::as_str).collect());
+        if expected != found {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
+/// Builds the file: one section per template, then the custom lines under their own heading.
+pub fn render<E>(
+    document: &Document,
+    body: impl FnMut(&str) -> Result<String, E>,
 ) -> Result<String, E> {
     let mut out = Vec::new();
-    let mut seen = HashSet::new();
-    for name in &document.templates {
+    for (name, lines) in sections(document, body)? {
         push_line(&mut out, "");
-        push_line(&mut out, &heading(name));
-        for line in body(name)?.lines() {
-            if !is_rule(line) || seen.insert(line.trim().to_string()) {
-                push_line(&mut out, line);
-            }
+        push_line(&mut out, &heading(&name));
+        for line in &lines {
+            push_line(&mut out, line);
         }
     }
     push_line(&mut out, "");
@@ -107,7 +162,7 @@ mod tests {
     fn doc(templates: &[&str]) -> Document {
         Document {
             templates: templates.iter().map(|s| s.to_string()).collect(),
-            custom: Vec::new(),
+            ..Document::default()
         }
     }
 
@@ -163,6 +218,30 @@ mod tests {
         assert!(render(&parsed, body)
             .unwrap()
             .contains("# === Mine ===\nfoo"));
+    }
+
+    #[test]
+    fn a_repeated_rule_is_kept_after_a_negation() {
+        let text = render(&doc(&["A", "B"]), |n| {
+            Ok::<_, Infallible>(
+                if n == "A" {
+                    "*.log\n!keep.log\n"
+                } else {
+                    "*.log\n"
+                }
+                .to_string(),
+            )
+        })
+        .unwrap();
+        assert_eq!(text.matches("*.log").count(), 2);
+    }
+
+    #[test]
+    fn detects_a_hand_edited_section() {
+        let text = render(&doc(&["Rust", "Node"]), body).unwrap();
+        assert!(edited(&open(&text), body).unwrap().is_empty());
+        let changed = text.replace("/target/", "/target/\nextra/");
+        assert_eq!(edited(&open(&changed), body).unwrap(), ["Rust"]);
     }
 
     #[test]

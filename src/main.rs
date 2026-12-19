@@ -2,8 +2,13 @@ mod gitignore;
 mod store;
 
 use clap::{Args, Parser, Subcommand};
-use inquire::{InquireError, MultiSelect};
-use std::{fs, io, path::Path, process};
+use inquire::{Confirm, InquireError, MultiSelect};
+use std::{
+    fs,
+    io::{self, IsTerminal},
+    path::Path,
+    process,
+};
 use store::{resolve, BoxResult, Store};
 
 const TARGET: &str = ".gitignore";
@@ -27,6 +32,9 @@ struct Selection {
     /// Pick templates from a searchable list
     #[arg(short, long)]
     interactive: bool,
+    /// Overwrite existing or hand-edited content without asking
+    #[arg(short, long)]
+    force: bool,
 }
 
 #[derive(Subcommand)]
@@ -89,14 +97,28 @@ impl Selection {
         Self {
             templates: Vec::new(),
             interactive: true,
+            force: false,
         }
     }
 }
 
 fn apply(store: &Store, mode: Mode, selection: Selection, target: &Path) -> BoxResult<()> {
     let names = available(store)?;
-    let chosen = if selection.interactive || selection.templates.is_empty() {
-        pick(&names)?
+    let existing = match mode {
+        Mode::Generate => String::new(),
+        Mode::Add | Mode::Remove => read_target(target)?,
+    };
+    let mut document = gitignore::parse(&existing, |name| names.iter().any(|n| n == name));
+
+    let chosen = if matches!(mode, Mode::Remove) && document.templates.is_empty() {
+        println!("No templates in {TARGET}");
+        return Ok(());
+    } else if selection.interactive || selection.templates.is_empty() {
+        let options = match mode {
+            Mode::Remove => &document.templates,
+            Mode::Generate | Mode::Add => &names,
+        };
+        pick(options)?
     } else {
         resolve_all(&names, &selection.templates)?
     };
@@ -105,30 +127,83 @@ fn apply(store: &Store, mode: Mode, selection: Selection, target: &Path) -> BoxR
         return Ok(());
     }
 
-    let existing = match mode {
-        Mode::Generate => String::new(),
-        Mode::Add | Mode::Remove => read_target(target)?,
-    };
-    let mut document = gitignore::parse(&existing, |name| names.iter().any(|n| n == name));
-    for name in &chosen {
+    let mut changed = Vec::new();
+    for name in chosen {
+        let present = document.templates.contains(&name);
         match mode {
-            Mode::Remove => document.templates.retain(|t| t != name),
-            Mode::Generate | Mode::Add if !document.templates.contains(name) => {
-                document.templates.push(name.clone())
-            }
-            Mode::Generate | Mode::Add => {}
+            Mode::Remove if present => document.templates.retain(|t| *t != name),
+            Mode::Generate | Mode::Add if !present => document.templates.push(name.clone()),
+            Mode::Remove => println!("{name} is not in {TARGET}"),
+            Mode::Generate | Mode::Add => println!("{name} is already in {TARGET}"),
+        }
+        if present == matches!(mode, Mode::Remove) {
+            changed.push(name);
         }
     }
-    let content = gitignore::render(&document, |name| store.read(name))?;
-    fs::write(target, content)?;
+    if changed.is_empty() {
+        return Ok(());
+    }
 
-    let count = chosen.len();
+    let overwrite = match mode {
+        Mode::Generate if fs::metadata(target).is_ok_and(|m| m.len() > 0) => Some(format!(
+            "{TARGET} exists and will be replaced, including your own lines"
+        )),
+        Mode::Generate => None,
+        Mode::Add | Mode::Remove => {
+            let before = gitignore::parse(&existing, |name| names.iter().any(|n| n == name));
+            let edited = gitignore::edited(&before, |name| store.read(name))?;
+            (!edited.is_empty()).then(|| {
+                format!(
+                    "sections edited by hand will be rewritten: {}",
+                    edited.join(", ")
+                )
+            })
+        }
+    };
+    if let Some(question) = overwrite {
+        if !confirm(&question, selection.force)? {
+            println!("Cancelled");
+            return Ok(());
+        }
+    }
+
+    fs::write(
+        target,
+        gitignore::render(&document, |name| store.read(name))?,
+    )?;
+
+    let count = plural(changed.len());
     match mode {
-        Mode::Generate => println!("✓ Generated {TARGET} with {count} templates"),
-        Mode::Add => println!("✓ Added {count} templates to {TARGET}"),
-        Mode::Remove => println!("✓ Removed {count} templates from {TARGET}"),
+        Mode::Generate => println!("✓ Generated {TARGET} with {count}"),
+        Mode::Add => println!("✓ Added {count} to {TARGET}"),
+        Mode::Remove => println!("✓ Removed {count} from {TARGET}"),
     }
     Ok(())
+}
+
+fn plural(n: usize) -> String {
+    if n == 1 {
+        "1 template".to_string()
+    } else {
+        format!("{n} templates")
+    }
+}
+
+fn confirm(question: &str, force: bool) -> BoxResult<bool> {
+    if force {
+        return Ok(true);
+    }
+    if !io::stdin().is_terminal() {
+        return Err(format!("{question}; rerun with --force to proceed").into());
+    }
+    match Confirm::new(&format!("{question}. Continue?"))
+        .with_default(false)
+        .prompt()
+    {
+        Ok(answer) => Ok(answer),
+        Err(InquireError::OperationCanceled | InquireError::OperationInterrupted) => Ok(false),
+        Err(e) => Err(e.into()),
+    }
 }
 
 fn available(store: &Store) -> BoxResult<Vec<String>> {
@@ -190,6 +265,7 @@ mod tests {
         Selection {
             templates: names.iter().map(|s| s.to_string()).collect(),
             interactive: false,
+            force: false,
         }
     }
 
@@ -222,6 +298,14 @@ mod tests {
             "# === Rust ===\n/target/\n\n# === Global/Linux ===\n*~\n\n# === Custom ===\n"
         );
         assert!(apply(&store, Mode::Add, selection(&["nope"]), &target).is_err());
+
+        let before = fs::read_to_string(&target).unwrap();
+        apply(&store, Mode::Remove, selection(&["node"]), &target).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), before);
+
+        let missing = dir.join("missing");
+        apply(&store, Mode::Remove, selection(&["rust"]), &missing).unwrap();
+        assert!(!missing.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }
