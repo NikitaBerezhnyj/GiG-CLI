@@ -83,7 +83,9 @@ fn template_path(archive_path: &Path) -> Option<PathBuf> {
     }
     let relative: PathBuf = archive_path.components().skip(1).collect();
     let safe = relative.components().next().is_some()
-        && relative.components().all(|c| matches!(c, Component::Normal(_)));
+        && relative
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)));
     safe.then_some(relative)
 }
 
@@ -141,7 +143,9 @@ mod tests {
             header.set_size(body.len() as u64);
             header.set_mode(0o644);
             header.set_cksum();
-            builder.append_data(&mut header, path, body.as_bytes()).unwrap();
+            builder
+                .append_data(&mut header, path, body.as_bytes())
+                .unwrap();
         }
         builder.into_inner().unwrap().finish().unwrap()
     }
@@ -178,8 +182,12 @@ mod tests {
     #[test]
     fn unpack_replaces_the_previous_cache() {
         let store = temp_store("replace");
-        store.unpack(archive(&[("r/Old.gitignore", "x")]).as_slice()).unwrap();
-        store.unpack(archive(&[("r/New.gitignore", "y")]).as_slice()).unwrap();
+        store
+            .unpack(archive(&[("r/Old.gitignore", "x")]).as_slice())
+            .unwrap();
+        store
+            .unpack(archive(&[("r/New.gitignore", "y")]).as_slice())
+            .unwrap();
 
         assert_eq!(store.names().unwrap(), ["New"]);
         let _ = fs::remove_dir_all(&store.dir);
@@ -188,9 +196,13 @@ mod tests {
     #[test]
     fn unpack_without_templates_keeps_the_previous_cache() {
         let store = temp_store("empty");
-        store.unpack(archive(&[("r/Keep.gitignore", "x")]).as_slice()).unwrap();
+        store
+            .unpack(archive(&[("r/Keep.gitignore", "x")]).as_slice())
+            .unwrap();
 
-        assert!(store.unpack(archive(&[("r/README.md", "y")]).as_slice()).is_err());
+        assert!(store
+            .unpack(archive(&[("r/README.md", "y")]).as_slice())
+            .is_err());
         assert_eq!(store.names().unwrap(), ["Keep"]);
         let _ = fs::remove_dir_all(&store.dir);
     }

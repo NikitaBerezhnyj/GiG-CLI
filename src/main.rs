@@ -144,7 +144,9 @@ fn resolve_all(names: &[String], requested: &[String]) -> BoxResult<Vec<String>>
     for query in requested {
         match resolve(names, query) {
             Ok(name) => chosen.push(name.to_string()),
-            Err(similar) if similar.is_empty() => problems.push(format!("unknown template '{query}'")),
+            Err(similar) if similar.is_empty() => {
+                problems.push(format!("unknown template '{query}'"))
+            }
             Err(similar) => problems.push(format!(
                 "unknown template '{query}', did you mean: {}?",
                 similar.join(", ")
@@ -154,7 +156,11 @@ fn resolve_all(names: &[String], requested: &[String]) -> BoxResult<Vec<String>>
     if problems.is_empty() {
         Ok(chosen)
     } else {
-        Err(format!("{}\nRun `gig-cli list` to see all templates", problems.join("\n")).into())
+        Err(format!(
+            "{}\nRun `gig-cli list` to see all templates",
+            problems.join("\n")
+        )
+        .into())
     }
 }
 
