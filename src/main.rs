@@ -1,3 +1,4 @@
+mod store;
 mod gitignore;
 use clap::{Parser, Subcommand};
 use inquire::MultiSelect;

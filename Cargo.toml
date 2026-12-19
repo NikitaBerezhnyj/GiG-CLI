@@ -9,3 +9,7 @@ repository = "https://github.com/NikitaBerezhnyj/GiG-CLI"
 [dependencies]
 inquire = "0.9.1"
 clap = { version = "4.3.10", features = ["derive"] }
+ureq = "3.6.0"
+flate2 = "1.1.11"
+tar = "0.4.47"
+dirs = "7.0.0"
